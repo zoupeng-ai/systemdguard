@@ -1,0 +1,33 @@
+{
+  "name": "systemdguard",
+  "version": "1.0.0",
+  "description": "Zero-dependency Linux systemd .service sandbox isolation, systemd-analyze security exposure (0.0-10.0), and reliability hardening auditor.",
+  "type": "module",
+  "license": "MIT",
+  "author": "zoupeng-ai",
+  "bin": {
+    "systemdguard": "./bin/systemdguard.mjs"
+  },
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "scripts": {
+    "test": "node --test",
+    "demo": "node ./bin/systemdguard.mjs demo"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "systemd",
+    "linux",
+    "security",
+    "hardening",
+    "sandbox",
+    "cis-benchmark",
+    "sre",
+    "devops",
+    "zero-dependency",
+    "cli"
+  ]
+}

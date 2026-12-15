@@ -1,0 +1,1360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SystemdGuard — Zero-Upload Linux systemd Sandbox, Exposure (0.0–10.0) &amp; Reliability Auditor</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121a30;
+      --panel-2: #18233f;
+      --border: #273457;
+      --text: #e6edf8;
+      --muted: #93a4c7;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --safe: #22c55e;
+      --ok: #38bdf8;
+      --exposed: #f59e0b;
+      --unsafe: #ef4444;
+      --crit: #f43f5e;
+      --high: #f97316;
+      --med: #eab308;
+      --low: #38bdf8;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: radial-gradient(circle at top right, #162244 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 16, 32, 0.92);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(8px);
+    }
+    .wrap {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 0;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #06101f;
+      font-family: var(--mono);
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      letter-spacing: -0.01em;
+    }
+    .brand p {
+      margin: 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--accent);
+      font-family: var(--mono);
+    }
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+    button:hover {
+      border-color: var(--accent);
+      background: #1e2d52;
+    }
+    button.primary {
+      background: linear-gradient(135deg, #0284c7, #4f46e5);
+      border-color: transparent;
+      color: #fff;
+    }
+    button.primary:hover {
+      filter: brightness(1.1);
+    }
+    main {
+      padding: 20px 0 48px;
+    }
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+      align-items: center;
+    }
+    .presets-label {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+      margin-right: 4px;
+    }
+    .preset-btn {
+      font-size: 12px;
+      padding: 6px 11px;
+      background: var(--panel);
+    }
+    .preset-btn.active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 980px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .card-hd {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: rgba(24, 35, 63, 0.6);
+      flex-wrap: wrap;
+    }
+    .card-hd h2 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+    .card-bd {
+      padding: 16px;
+    }
+    textarea {
+      width: 100%;
+      min-height: 410px;
+      background: #080d1a;
+      color: #dbeafe;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.55;
+      resize: vertical;
+      outline: none;
+    }
+    textarea:focus {
+      border-color: var(--accent);
+    }
+    .kpi-row {
+      display: grid;
+      grid-template-columns: 200px 1fr;
+      gap: 16px;
+      align-items: center;
+    }
+    @media (max-width: 600px) {
+      .kpi-row { grid-template-columns: 1fr; }
+    }
+    .gauge-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #0c1326;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .score-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .stat {
+      background: #0c1326;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .stat .lbl {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .stat .val {
+      font-size: 22px;
+      font-weight: 800;
+      font-family: var(--mono);
+      margin-top: 2px;
+    }
+    .dims {
+      margin-top: 14px;
+      display: grid;
+      gap: 8px;
+    }
+    .dim-row {
+      display: grid;
+      grid-template-columns: 120px 1fr 44px;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+    }
+    .bar-track {
+      height: 8px;
+      border-radius: 999px;
+      background: #0a1020;
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+    .sev-pills {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+    .pill {
+      font-size: 11px;
+      font-family: var(--mono);
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+    .pill.critical { background: rgba(244, 63, 94, 0.16); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.4); }
+    .pill.high { background: rgba(249, 115, 22, 0.16); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.4); }
+    .pill.medium { background: rgba(234, 179, 8, 0.16); color: #fde047; border: 1px solid rgba(234, 179, 8, 0.4); }
+    .pill.low { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.4); }
+    .pill.safe { background: rgba(34, 197, 94, 0.16); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.4); }
+
+    .findings-list {
+      display: grid;
+      gap: 10px;
+      max-height: 460px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .finding {
+      background: #0c1326;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 10px;
+      padding: 11px 13px;
+    }
+    .finding.critical { border-left-color: var(--crit); }
+    .finding.high { border-left-color: var(--high); }
+    .finding.medium { border-left-color: var(--med); }
+    .finding.low { border-left-color: var(--low); }
+    .finding-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 5px;
+    }
+    .finding-id {
+      font-family: var(--mono);
+      font-weight: 800;
+      font-size: 12px;
+      color: var(--text);
+    }
+    .finding-msg {
+      font-size: 13px;
+      color: #dbeafe;
+      margin: 0 0 5px;
+    }
+    .finding-fix {
+      font-size: 12px;
+      color: #86efac;
+      margin: 0;
+      font-family: var(--mono);
+    }
+    .clean-banner {
+      background: rgba(34, 197, 94, 0.12);
+      border: 1px solid rgba(34, 197, 94, 0.4);
+      border-radius: 12px;
+      padding: 18px;
+      color: #bbf7d0;
+      font-size: 14px;
+      text-align: center;
+    }
+    .harden-section {
+      margin-top: 20px;
+    }
+    .harden-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    select, input[type="text"] {
+      background: #080d1a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 13px;
+      font-family: var(--mono);
+      outline: none;
+    }
+    select:focus, input[type="text"]:focus {
+      border-color: var(--accent);
+    }
+    pre.code-out {
+      margin: 0;
+      background: #080d1a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.5;
+      color: #c7d2fe;
+      overflow-x: auto;
+      max-height: 360px;
+    }
+    .toast {
+      font-size: 12px;
+      color: var(--safe);
+      font-family: var(--mono);
+      min-height: 18px;
+    }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+      padding: 18px 0 32px;
+      border-top: 1px solid var(--border);
+      margin-top: 24px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap topbar">
+      <div class="brand">
+        <div class="logo">SG</div>
+        <div>
+          <h1 data-i18n="title">SystemdGuard</h1>
+          <p data-i18n="subtitle">Zero-Upload Linux systemd Sandbox, Exposure (0.0–10.0) &amp; Reliability Auditor</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span class="badge" data-i18n="badgeOffline">100% Offline · Zero Telemetry</span>
+        <button id="btnLang" type="button">中文 / EN</button>
+        <button id="btnExportMd" type="button" data-i18n="exportMd">Export Markdown</button>
+        <button id="btnExportJson" type="button" data-i18n="exportJson">Export JSON</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="presets">
+      <span class="presets-label" data-i18n="presetsLabel">Presets:</span>
+      <button class="preset-btn active" data-preset="root-naked" type="button" data-i18n="preset1">Root Naked + Secrets + Restart Storm</button>
+      <button class="preset-btn" data-preset="partial-sandbox" type="button" data-i18n="preset2">Partial Sandbox (No Syscall/Caps/MemMax)</button>
+      <button class="preset-btn" data-preset="legacy-forking" type="button" data-i18n="preset3">Legacy Forking (No Timeout + Wide UMask)</button>
+      <button class="preset-btn" data-preset="hardened-cis" type="button" data-i18n="preset4">Hardened CIS Web API (Exposure 0.6 SAFE)</button>
+    </div>
+
+    <div class="grid">
+      <section class="card">
+        <div class="card-hd">
+          <h2 data-i18n="editorTitle">systemd .service Unit Input</h2>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span id="metaInfo" class="badge">0 directives</span>
+            <button id="btnAudit" class="primary" type="button" data-i18n="auditBtn">Audit Now</button>
+          </div>
+        </div>
+        <div class="card-bd">
+          <textarea id="unitInput" spellcheck="false" aria-label="systemd unit file input"></textarea>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-hd">
+          <h2 data-i18n="reportTitle">Exposure &amp; Hardening Scorecard</h2>
+          <span id="exposureBadge" class="pill safe">0.0 SAFE</span>
+        </div>
+        <div class="card-bd">
+          <div class="kpi-row">
+            <div class="gauge-box">
+              <svg id="exposureGauge" width="176" height="114" viewBox="0 0 176 114" role="img" aria-label="Exposure score gauge">
+                <path d="M 18 96 A 70 70 0 0 1 158 96" fill="none" stroke="#1e293b" stroke-width="14" stroke-linecap="round" />
+                <path id="gaugeArc" d="M 18 96 A 70 70 0 0 1 158 96" fill="none" stroke="#22c55e" stroke-width="14" stroke-linecap="round" stroke-dasharray="219.91" stroke-dashoffset="219.91" />
+                <text id="gaugeVal" x="88" y="76" text-anchor="middle" fill="#e6edf8" font-family="ui-monospace, monospace" font-size="26" font-weight="800">0.0</text>
+                <text id="gaugeLbl" x="88" y="96" text-anchor="middle" fill="#22c55e" font-family="ui-monospace, monospace" font-size="11" font-weight="700">EXPOSURE / 10.0</text>
+              </svg>
+            </div>
+            <div>
+              <div class="score-grid">
+                <div class="stat">
+                  <div class="lbl" data-i18n="securityScore">Security Score</div>
+                  <div class="val" id="scoreVal">100/100</div>
+                </div>
+                <div class="stat">
+                  <div class="lbl" data-i18n="grade">Grade</div>
+                  <div class="val" id="gradeVal">A+</div>
+                </div>
+                <div class="stat">
+                  <div class="lbl" data-i18n="serviceType">Service Type</div>
+                  <div class="val" id="typeVal" style="font-size:16px;">simple</div>
+                </div>
+                <div class="stat">
+                  <div class="lbl" data-i18n="findingsCount">Findings</div>
+                  <div class="val" id="countVal">0</div>
+                </div>
+              </div>
+              <div class="sev-pills" id="sevPills"></div>
+            </div>
+          </div>
+
+          <div class="dims">
+            <div class="dim-row">
+              <span data-i18n="dimSandbox">Sandbox Isolation</span>
+              <div class="bar-track"><div id="barSandbox" class="bar-fill" style="width:100%;background:var(--safe);"></div></div>
+              <span id="txtSandbox" style="font-family:var(--mono);text-align:right;">100</span>
+            </div>
+            <div class="dim-row">
+              <span data-i18n="dimSecrets">Secrets &amp; Exec</span>
+              <div class="bar-track"><div id="barSecrets" class="bar-fill" style="width:100%;background:var(--safe);"></div></div>
+              <span id="txtSecrets" style="font-family:var(--mono);text-align:right;">100</span>
+            </div>
+            <div class="dim-row">
+              <span data-i18n="dimReliability">Reliability &amp; Ops</span>
+              <div class="bar-track"><div id="barReliability" class="bar-fill" style="width:100%;background:var(--safe);"></div></div>
+              <span id="txtReliability" style="font-family:var(--mono);text-align:right;">100</span>
+            </div>
+          </div>
+
+          <hr style="border:none;border-top:1px solid var(--border);margin:16px 0;" />
+          <div id="findingsContainer" class="findings-list"></div>
+        </div>
+      </section>
+    </div>
+
+    <section class="card harden-section">
+      <div class="card-hd">
+        <h2 data-i18n="hardenTitle">Scenario-Aware Hardening Generator (99-hardened.conf &amp; Full .service)</h2>
+        <span id="copyToast" class="toast"></span>
+      </div>
+      <div class="card-bd">
+        <div class="harden-controls">
+          <label for="profileSelect" style="font-size:12px;color:var(--muted);" data-i18n="profileLbl">Profile:</label>
+          <select id="profileSelect">
+            <option value="web-api">web-api — Web API / Microservice</option>
+            <option value="worker-daemon">worker-daemon — Background Queue Worker</option>
+            <option value="timer-oneshot">timer-oneshot — Offline Timer Oneshot</option>
+            <option value="net-bind-lowport">net-bind-lowport — Low-Port Edge (80/443)</option>
+          </select>
+          <label for="svcNameInput" style="font-size:12px;color:var(--muted);" data-i18n="svcNameLbl">Service:</label>
+          <input id="svcNameInput" type="text" value="myapi" style="width:150px;" />
+          <button id="btnCopyDropIn" class="primary" type="button" data-i18n="copyDropIn">Copy 99-hardened.conf</button>
+          <button id="btnLoadHardened" type="button" data-i18n="loadIntoAuditor">Load Full Unit Into Auditor</button>
+        </div>
+        <pre id="dropInPreview" class="code-out"></pre>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap" data-i18n="footerText">
+      SystemdGuard — MIT Licensed · 18 Rules (SYS001–SYS018) · Runs 100% locally in your browser with zero external requests.
+    </div>
+  </footer>
+
+  <script type="module">
+    const I18N = {
+      en: {
+        title: 'SystemdGuard',
+        subtitle: 'Zero-Upload Linux systemd Sandbox, Exposure (0.0–10.0) & Reliability Auditor',
+        badgeOffline: '100% Offline · Zero Telemetry',
+        exportMd: 'Export Markdown',
+        exportJson: 'Export JSON',
+        presetsLabel: 'Presets:',
+        preset1: 'Root Naked + Secrets + Restart Storm',
+        preset2: 'Partial Sandbox (No Syscall/Caps/MemMax)',
+        preset3: 'Legacy Forking (No Timeout + Wide UMask)',
+        preset4: 'Hardened CIS Web API (Exposure 0.6 SAFE)',
+        editorTitle: 'systemd .service Unit Input',
+        auditBtn: 'Audit Now',
+        reportTitle: 'Exposure & Hardening Scorecard',
+        securityScore: 'Security Score',
+        grade: 'Grade',
+        serviceType: 'Service Type',
+        findingsCount: 'Findings',
+        dimSandbox: 'Sandbox Isolation',
+        dimSecrets: 'Secrets & Exec',
+        dimReliability: 'Reliability & Ops',
+        hardenTitle: 'Scenario-Aware Hardening Generator (99-hardened.conf & Full .service)',
+        profileLbl: 'Profile:',
+        svcNameLbl: 'Service:',
+        copyDropIn: 'Copy 99-hardened.conf',
+        loadIntoAuditor: 'Load Full Unit Into Auditor',
+        footerText: 'SystemdGuard — MIT Licensed · 18 Rules (SYS001–SYS018) · Runs 100% locally in your browser with zero external requests.',
+        cleanMsg: 'Zero findings! This unit passes all 18 SystemdGuard CIS/systemd-analyze security & reliability checks.',
+        copied: 'Copied 99-hardened.conf to clipboard.',
+        loaded: 'Loaded hardened unit into auditor (100/100 Grade A+).',
+        exportedMd: 'Downloaded Markdown report.',
+        exportedJson: 'Downloaded JSON report.',
+      },
+      zh: {
+        title: 'SystemdGuard 沙箱审计台',
+        subtitle: '零上传 Linux systemd .service 沙箱隔离、暴露度评分（0.0–10.0）与可靠性加固审计',
+        badgeOffline: '100% 本地离线 · 零外传',
+        exportMd: '导出 Markdown',
+        exportJson: '导出 JSON',
+        presetsLabel: '一键预设：',
+        preset1: 'Root 裸奔 + 明文密钥 + 重启风暴',
+        preset2: '半吊子沙箱（缺 Syscall/Caps/MemoryMax）',
+        preset3: '老旧 Forking 守护进程（缺超时 + 宽 UMask）',
+        preset4: 'CIS 加固 Web API（暴露度 0.6 SAFE）',
+        editorTitle: 'systemd .service 单元配置输入',
+        auditBtn: '立即审计',
+        reportTitle: '暴露度与加固评分卡',
+        securityScore: '安全总分',
+        grade: '等级',
+        serviceType: '服务类型',
+        findingsCount: '告警数',
+        dimSandbox: '沙箱隔离',
+        dimSecrets: '密钥与执行',
+        dimReliability: '可靠性与运维',
+        hardenTitle: '场景感知加固生成器（99-hardened.conf 与完整 .service）',
+        profileLbl: '场景：',
+        svcNameLbl: '服务名：',
+        copyDropIn: '一键复制 99-hardened.conf',
+        loadIntoAuditor: '加载完整加固配置并审计',
+        footerText: 'SystemdGuard — MIT 开源 · 18 条规则（SYS001–SYS018）· 纯浏览器离线运行，零外部网络请求。',
+        cleanMsg: '零告警！该单元通过全部 18 条 SystemdGuard 沙箱安全与可靠性基线检查。',
+        copied: '已复制 99-hardened.conf 到剪贴板。',
+        loaded: '已加载加固配置并完成审计（100/100 Grade A+）。',
+        exportedMd: '已导出 Markdown 报告。',
+        exportedJson: '已导出 JSON 报告。',
+      },
+    };
+
+    const RULES = {
+      SYS001: { id: 'SYS001', severity: 'critical', category: 'sandbox', exposureWeight: 1.2, title: 'Service runs as root' },
+      SYS002: { id: 'SYS002', severity: 'critical', category: 'sandbox', exposureWeight: 0.9, title: 'Missing NoNewPrivileges=yes' },
+      SYS003: { id: 'SYS003', severity: 'high', category: 'sandbox', exposureWeight: 0.9, title: 'Root filesystem is not read-only sandboxed' },
+      SYS004: { id: 'SYS004', severity: 'high', category: 'sandbox', exposureWeight: 0.7, title: 'Host home or /tmp directories exposed' },
+      SYS005: { id: 'SYS005', severity: 'high', category: 'sandbox', exposureWeight: 0.9, title: 'Kernel, devices, or cgroups not isolated' },
+      SYS006: { id: 'SYS006', severity: 'high', category: 'sandbox', exposureWeight: 0.9, title: 'Linux capabilities unrestricted or over-privileged' },
+      SYS007: { id: 'SYS007', severity: 'high', category: 'sandbox', exposureWeight: 0.9, title: 'Missing seccomp syscall allowlist or native architecture lock' },
+      SYS008: { id: 'SYS008', severity: 'medium', category: 'sandbox', exposureWeight: 0.7, title: 'Missing W^X memory, namespace, realtime, or personality lock' },
+      SYS009: { id: 'SYS009', severity: 'medium', category: 'sandbox', exposureWeight: 0.6, title: 'Network address families unrestricted' },
+      SYS010: { id: 'SYS010', severity: 'critical', category: 'secrets', exposureWeight: 0.8, title: 'Plaintext secret hardcoded in Environment=' },
+      SYS011: { id: 'SYS011', severity: 'critical', category: 'secrets', exposureWeight: 0.6, title: 'Unsafe ExecStart path or shell injection vector' },
+      SYS012: { id: 'SYS012', severity: 'medium', category: 'reliability', exposureWeight: 0.3, title: 'Missing OOM memory, task, or CPU resource circuit breakers' },
+      SYS013: { id: 'SYS013', severity: 'high', category: 'reliability', exposureWeight: 0.2, title: 'Missing reliable Restart policy or restart-storm hazard' },
+      SYS014: { id: 'SYS014', severity: 'medium', category: 'reliability', exposureWeight: 0.1, title: 'Missing TimeoutStartSec= or TimeoutStopSec= protection' },
+      SYS015: { id: 'SYS015', severity: 'medium', category: 'sandbox', exposureWeight: 0.2, title: 'Overly permissive UMask (world-readable files)' },
+      SYS016: { id: 'SYS016', severity: 'low', category: 'reliability', exposureWeight: 0.05, title: 'Network service missing network-online.target ordering' },
+      SYS017: { id: 'SYS017', severity: 'low', category: 'reliability', exposureWeight: 0.05, title: 'Missing SyslogIdentifier= or journal StandardOutput binding' },
+      SYS018: { id: 'SYS018', severity: 'medium', category: 'reliability', exposureWeight: 0.1, title: 'Missing [Install] WantedBy= or background & fork in Type=simple' },
+    };
+
+    const SEVERITY_DEDUCTION = { critical: 18, high: 11, medium: 6, low: 3 };
+    const DANGEROUS_CAPS = new Set(['CAP_SYS_ADMIN','CAP_SYS_PTRACE','CAP_SYS_MODULE','CAP_SYS_RAWIO','CAP_DAC_OVERRIDE','CAP_DAC_READ_SEARCH','CAP_SETUID','CAP_SETGID','CAP_NET_ADMIN','CAP_SYS_BOOT','CAP_BPF','CAP_PERFMON','ALL']);
+    const DANGEROUS_SYSCALL_GROUPS = new Set(['@privileged','@mount','@module','@raw-io','@reboot','@swap','@debug','@obsolete']);
+    const SECRET_KEY_RE = /(?:^|_)(?:PASS|PASSWORD|PASSWD|SECRET|TOKEN|API_?KEY|PRIVATE_?KEY|ACCESS_?KEY|AUTH_?KEY|DATABASE_URL|DB_PASS|DB_PASSWORD|JWT_SECRET|SIGNING_KEY|ENCRYPTION_KEY|CREDENTIAL|CLIENT_SECRET|WEBHOOK_SECRET|DSN)(?:$|_)/i;
+    const SECRET_VALUE_RE = /(?:sk-[A-Za-z0-9_-]{12,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|[a-z]+:\/\/[^:\s/]+:[^@\s/]+@)/;
+
+    function parseSystemdUnit(input) {
+      const text = String(input ?? '').replace(/\r\n?/g, '\n');
+      const rawLines = text.split('\n');
+      const sections = {};
+      const sectionOrder = [];
+      const directives = [];
+      let currentSection = null;
+      let pendingKey = null;
+      let pendingValueParts = [];
+      let pendingStartLine = 0;
+      let pendingSection = null;
+
+      function ensureSection(name, line) {
+        if (!sections[name]) {
+          sections[name] = { name, line, entries: [], byKey: {} };
+          sectionOrder.push(name);
+        }
+        return sections[name];
+      }
+
+      function flushPending() {
+        if (pendingKey === null || !pendingSection) return;
+        const entry = { section: pendingSection, key: pendingKey, value: pendingValueParts.join(' ').trim(), line: pendingStartLine };
+        const sec = ensureSection(pendingSection, pendingStartLine);
+        sec.entries.push(entry);
+        (sec.byKey[pendingKey] ||= []).push(entry);
+        directives.push(entry);
+        pendingKey = null;
+        pendingValueParts = [];
+        pendingStartLine = 0;
+        pendingSection = null;
+      }
+
+      for (let i = 0; i < rawLines.length; i++) {
+        const lineNo = i + 1;
+        const raw = rawLines[i];
+        const trimmed = raw.trim();
+        if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith(';')) {
+          if (pendingKey !== null && !trimmed) flushPending();
+          continue;
+        }
+        if (pendingKey !== null) {
+          const hasMore = /\\\s*$/.test(raw);
+          const chunk = hasMore ? raw.replace(/\\\s*$/, '').trim() : trimmed;
+          if (chunk.length > 0) pendingValueParts.push(chunk);
+          if (!hasMore) flushPending();
+          continue;
+        }
+        const secMatch = /^\[([A-Za-z0-9_.:-]+)\]$/.exec(trimmed);
+        if (secMatch) {
+          currentSection = secMatch[1];
+          ensureSection(currentSection, lineNo);
+          continue;
+        }
+        const eqIdx = raw.indexOf('=');
+        if (eqIdx === -1) continue;
+        const key = raw.slice(0, eqIdx).trim();
+        const afterEq = raw.slice(eqIdx + 1);
+        if (!key) continue;
+        const targetSection = currentSection || 'Global';
+        const continues = /\\\s*$/.test(afterEq);
+        const firstChunk = continues ? afterEq.replace(/\\\s*$/, '').trim() : afterEq.trim();
+        if (continues) {
+          pendingKey = key;
+          pendingValueParts = firstChunk.length > 0 ? [firstChunk] : [];
+          pendingStartLine = lineNo;
+          pendingSection = targetSection;
+        } else {
+          const entry = { section: targetSection, key, value: firstChunk, line: lineNo };
+          const sec = ensureSection(targetSection, lineNo);
+          sec.entries.push(entry);
+          (sec.byKey[key] ||= []).push(entry);
+          directives.push(entry);
+        }
+      }
+      flushPending();
+      return { sections, sectionOrder, directives, lineCount: rawLines.length };
+    }
+
+    const getEntries = (p, s, k) => p.sections?.[s]?.byKey?.[k] || [];
+    const getLastEntry = (p, s, k) => { const a = getEntries(p, s, k); return a.length ? a[a.length - 1] : null; };
+    const getLastValue = (p, s, k) => getLastEntry(p, s, k)?.value ?? null;
+    function resolveListDirective(p, s, k) {
+      const entries = getEntries(p, s, k);
+      if (!entries.length) return { defined: false, resetToEmpty: false, tokens: [], entries: [] };
+      let tokens = [];
+      let resetToEmpty = false;
+      for (const e of entries) {
+        if (e.value === '') { tokens = []; resetToEmpty = true; }
+        else { resetToEmpty = false; tokens.push(...e.value.split(/\s+/).filter(Boolean)); }
+      }
+      return { defined: true, resetToEmpty, tokens, entries };
+    }
+    function parseBool(v) {
+      if (v === null || v === undefined) return null;
+      const s = String(v).trim().toLowerCase();
+      if (['yes', 'true', '1', 'on'].includes(s)) return true;
+      if (['no', 'false', '0', 'off'].includes(s)) return false;
+      return null;
+    }
+    function parseDurationSeconds(v) {
+      if (v === null || v === undefined) return null;
+      const s = String(v).trim().toLowerCase();
+      if (!s) return null;
+      if (s === 'infinity') return Infinity;
+      if (/^\d+(\.\d+)?$/.test(s)) return Number(s);
+      const map = { usec: 1e-6, us: 1e-6, msec: 1e-3, ms: 1e-3, seconds: 1, second: 1, sec: 1, s: 1, minutes: 60, minute: 60, min: 60, m: 60, hours: 3600, hour: 3600, hr: 3600, h: 3600, days: 86400, day: 86400, d: 86400, weeks: 604800, week: 604800, w: 604800 };
+      let total = 0; let matched = false; let consumed = '';
+      const re = /(\d+(?:\.\d+)?)\s*(usec|us|msec|ms|seconds|second|sec|s|minutes|minute|min|m|hours|hour|hr|h|days|day|d|weeks|week|w)/g;
+      let m;
+      while ((m = re.exec(s)) !== null) { matched = true; total += Number(m[1]) * map[m[2]]; consumed += m[0]; }
+      if (!matched || consumed.replace(/\s+/g, '') !== s.replace(/\s+/g, '')) return null;
+      return total;
+    }
+    function parseEnvAssignments(value) {
+      const res = [];
+      const re = /([A-Za-z_][A-Za-z0-9_]*)=(?:"([^"]*)"|'([^']*)'|([^\s]*))/g;
+      let m;
+      while ((m = re.exec(value)) !== null) res.push({ key: m[1], val: m[2] ?? m[3] ?? m[4] ?? '' });
+      return res;
+    }
+    const stripExecPrefixes = (cmd) => cmd.trim().replace(/^[-@+!:]+/, '').trim();
+    const classifyExposure = (e) => (e <= 2.0 ? 'SAFE' : e <= 5.0 ? 'OK' : e <= 7.5 ? 'EXPOSED' : 'UNSAFE');
+    const scoreToGrade = (s) => (s >= 95 ? 'A+' : s >= 90 ? 'A' : s >= 80 ? 'B' : s >= 70 ? 'C' : s >= 55 ? 'D' : 'F');
+
+    function analyzeSystemdUnit(input) {
+      const parsed = parseSystemdUnit(input);
+      const findings = [];
+      const serviceLine = parsed.sections.Service?.line || 1;
+      const unitLine = parsed.sections.Unit?.line || 1;
+      const installLine = parsed.sections.Install?.line || parsed.lineCount || 1;
+      const serviceType = (getLastValue(parsed, 'Service', 'Type') || 'simple').trim().toLowerCase();
+
+      function add(ruleId, line, message, recommendation) {
+        const meta = RULES[ruleId];
+        findings.push({ ...meta, line: line || serviceLine, message, recommendation });
+      }
+
+      const userEntry = getLastEntry(parsed, 'Service', 'User');
+      const isDyn = parseBool(getLastValue(parsed, 'Service', 'DynamicUser')) === true;
+      const userVal = userEntry?.value?.trim() || '';
+      if (!isDyn) {
+        if (!userVal) add('SYS001', serviceLine, 'No User= or DynamicUser=yes specified; systemd runs the process as UID 0 (root).', 'Set DynamicUser=yes or User=<unprivileged>.');
+        else if (userVal === 'root' || userVal === '0') add('SYS001', userEntry.line, `Service explicitly runs as "${userVal}".`, 'Replace User=root with DynamicUser=yes or a dedicated unprivileged account.');
+      }
+
+      const nnp = getLastEntry(parsed, 'Service', 'NoNewPrivileges');
+      if (parseBool(nnp?.value) !== true) add('SYS002', nnp?.line || serviceLine, 'Missing NoNewPrivileges=yes; child processes may escalate via setuid/file capabilities.', 'Add NoNewPrivileges=yes under [Service].');
+
+      const ps = getLastEntry(parsed, 'Service', 'ProtectSystem');
+      const psVal = (ps?.value || '').trim().toLowerCase();
+      if (psVal !== 'strict' && psVal !== 'full') add('SYS003', ps?.line || serviceLine, 'ProtectSystem=strict (or full) is missing or weak; host filesystem paths remain writable.', 'Set ProtectSystem=strict and allow explicit writes via StateDirectory=.');
+
+      const ph = getLastEntry(parsed, 'Service', 'ProtectHome');
+      const pt = getLastEntry(parsed, 'Service', 'PrivateTmp');
+      const phOk = ['yes', 'true', '1', 'read-only', 'tmpfs'].includes((ph?.value || '').trim().toLowerCase());
+      const ptOk = parseBool(pt?.value) === true;
+      if (!phOk || !ptOk) {
+        const miss = []; if (!phOk) miss.push('ProtectHome=yes'); if (!ptOk) miss.push('PrivateTmp=yes');
+        add('SYS004', (!phOk && ph?.line) || (!ptOk && pt?.line) || serviceLine, `Host home or shared /tmp exposed (missing: ${miss.join(', ')}).`, `Add ${miss.join(' and ')} under [Service].`);
+      }
+
+      const kDirs = ['PrivateDevices', 'ProtectKernelTunables', 'ProtectKernelModules', 'ProtectControlGroups'];
+      const missK = kDirs.filter((d) => parseBool(getLastValue(parsed, 'Service', d)) !== true).map((d) => `${d}=yes`);
+      if (missK.length) add('SYS005', serviceLine, `Kernel/device/cgroup isolation incomplete (missing: ${missK.join(', ')}).`, `Set ${missK.join(', ')} under [Service].`);
+
+      const capBound = resolveListDirective(parsed, 'Service', 'CapabilityBoundingSet');
+      const ambCaps = resolveListDirective(parsed, 'Service', 'AmbientCapabilities');
+      const badBound = capBound.tokens.filter((t) => !t.startsWith('~') && DANGEROUS_CAPS.has(t.toUpperCase()));
+      const onlyBlack = capBound.defined && !capBound.resetToEmpty && capBound.tokens.length > 0 && capBound.tokens.every((t) => t.startsWith('~'));
+      const badAmb = ambCaps.tokens.filter((t) => DANGEROUS_CAPS.has(t.toUpperCase()));
+      if (!capBound.defined) add('SYS006', serviceLine, 'Missing CapabilityBoundingSet=; process retains all Linux capabilities.', 'Set CapabilityBoundingSet= (empty) or minimal allowlist such as CAP_NET_BIND_SERVICE.');
+      else if (onlyBlack) add('SYS006', capBound.entries[0].line, 'CapabilityBoundingSet uses denylist instead of explicit allowlist or empty drop-all.', 'Use CapabilityBoundingSet= or an explicit minimal allowlist.');
+      else if (badBound.length || badAmb.length) add('SYS006', (capBound.entries[0] || ambCaps.entries[0])?.line || serviceLine, `Over-privileged capabilities granted: ${[...new Set([...badBound, ...badAmb])].join(', ')}.`, 'Drop root-equivalent capabilities.');
+
+      const scFilter = resolveListDirective(parsed, 'Service', 'SystemCallFilter');
+      const scArch = getLastEntry(parsed, 'Service', 'SystemCallArchitectures');
+      const hasSysSvc = scFilter.tokens.some((t) => ['@system-service', '@basic-io', '@file-system'].includes(t));
+      const badSc = scFilter.tokens.filter((t) => !t.startsWith('~') && DANGEROUS_SYSCALL_GROUPS.has(t.toLowerCase()));
+      const archNative = (scArch?.value || '').trim().toLowerCase() === 'native';
+      if (!scFilter.defined || !hasSysSvc || badSc.length || !archNative) {
+        add('SYS007', scFilter.entries[0]?.line || scArch?.line || serviceLine, 'Missing seccomp SystemCallFilter=@system-service or SystemCallArchitectures=native.', 'Add SystemCallFilter=@system-service and SystemCallArchitectures=native.');
+      }
+
+      const mDirs = ['MemoryDenyWriteExecute', 'RestrictNamespaces', 'RestrictRealtime', 'LockPersonality'];
+      const missM = mDirs.filter((d) => parseBool(getLastValue(parsed, 'Service', d)) !== true).map((d) => `${d}=yes`);
+      if (missM.length) add('SYS008', serviceLine, `Missing memory/namespace hardening: ${missM.join(', ')}.`, `Add ${missM.join(', ')} under [Service].`);
+
+      const raf = resolveListDirective(parsed, 'Service', 'RestrictAddressFamilies');
+      const privateNet = parseBool(getLastValue(parsed, 'Service', 'PrivateNetwork')) === true;
+      const hasRaw = raf.tokens.some((t) => t.toUpperCase() === 'AF_PACKET');
+      const rafOk = raf.defined && !hasRaw && (raf.resetToEmpty || raf.tokens.some((t) => t.toLowerCase() === 'none') || (raf.tokens.length > 0 && !raf.tokens.every((t) => t.startsWith('~'))));
+      if (!rafOk) add('SYS009', raf.entries[0]?.line || serviceLine, hasRaw ? 'RestrictAddressFamilies allows AF_PACKET raw sockets.' : 'Missing RestrictAddressFamilies= socket allowlist.', 'Set RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX (or none).');
+
+      const secretHits = [];
+      for (const e of getEntries(parsed, 'Service', 'Environment')) {
+        for (const { key, val } of parseEnvAssignments(e.value)) {
+          if (SECRET_KEY_RE.test(key) || SECRET_VALUE_RE.test(val)) secretHits.push({ line: e.line, key });
+        }
+      }
+      if (secretHits.length) add('SYS010', secretHits[0].line, `Plaintext secret(s) hardcoded in Environment= (${[...new Set(secretHits.map((h) => h.key))].join(', ')}).`, 'Use LoadCredential= or a root-owned 0600 EnvironmentFile=.');
+
+      const execStartEntries = getEntries(parsed, 'Service', 'ExecStart').filter((e) => e.value !== '');
+      const allExec = [...execStartEntries, ...getEntries(parsed, 'Service', 'ExecStartPre'), ...getEntries(parsed, 'Service', 'ExecStartPost')];
+      if (!execStartEntries.length) {
+        add('SYS011', serviceLine, 'Missing ExecStart= in [Service].', 'Provide an explicit absolute executable path in ExecStart=.');
+      } else {
+        for (const e of allExec) {
+          if (!e.value) continue;
+          const cleaned = stripExecPrefixes(e.value);
+          const bin = cleaned.split(/\s+/)[0] || '';
+          if ((bin && !bin.startsWith('/')) || /^\/(?:tmp|var\/tmp|dev\/shm)\//.test(bin) || /^(?:\/(?:usr\/)?bin\/)?(?:sh|bash|dash|zsh)\s+-c\b/.test(cleaned)) {
+            add('SYS011', e.line, `Unsafe ${e.key} command (${cleaned.slice(0, 70)}): relative path, /tmp binary, or sh -c wrapper.`, 'Invoke the compiled binary directly via an immutable absolute path.');
+            break;
+          }
+        }
+      }
+
+      const missLim = ['MemoryMax', 'TasksMax', 'CPUQuota'].filter((k) => { const e = getLastEntry(parsed, 'Service', k); return !e || e.value.toLowerCase() === 'infinity'; });
+      if (missLim.length) add('SYS012', serviceLine, `Missing cgroup resource limits: ${missLim.map((k) => k + '=').join(', ')}.`, 'Set MemoryMax=512M, TasksMax=128, CPUQuota=100%.');
+
+      const rEntry = getLastEntry(parsed, 'Service', 'Restart');
+      const rVal = (rEntry?.value || '').trim().toLowerCase();
+      const rsEntry = getLastEntry(parsed, 'Service', 'RestartSec');
+      const rsSec = parseDurationSeconds(rsEntry?.value);
+      if (serviceType === 'oneshot') {
+        if (rVal === 'always') add('SYS013', rEntry.line, 'Type=oneshot with Restart=always is invalid.', 'Use Restart=no or Restart=on-failure with RestartSec=10s.');
+        else if (rVal && rVal !== 'no' && (rsSec === null || rsSec < 1)) add('SYS013', rsEntry?.line || rEntry.line, 'Type=oneshot retry lacks safe RestartSec>=1s.', 'Set RestartSec=5s.');
+      } else {
+        if (!['on-failure', 'always', 'on-abnormal', 'on-watchdog', 'on-abort'].includes(rVal)) {
+          add('SYS013', rEntry?.line || serviceLine, 'Missing Restart=on-failure (or always) for long-running service.', 'Set Restart=on-failure and RestartSec=5s.');
+        } else if (rsSec === null || rsSec < 1) {
+          add('SYS013', rsEntry?.line || rEntry.line, rsSec === 0 ? `Restart=${rVal} with RestartSec=0 causes a 100% CPU restart storm.` : `Restart=${rVal} lacks RestartSec>=1s.`, 'Set RestartSec=5s and StartLimitBurst=5.');
+        }
+      }
+
+      const tStart = parseDurationSeconds(getLastValue(parsed, 'Service', 'TimeoutStartSec') ?? getLastValue(parsed, 'Service', 'TimeoutSec'));
+      const tStop = parseDurationSeconds(getLastValue(parsed, 'Service', 'TimeoutStopSec') ?? getLastValue(parsed, 'Service', 'TimeoutSec'));
+      if (!(tStart !== null && Number.isFinite(tStart) && tStart > 0) || !(tStop !== null && Number.isFinite(tStop) && tStop > 0)) {
+        add('SYS014', serviceLine, 'Missing or unbounded TimeoutStartSec= / TimeoutStopSec=.', 'Set TimeoutStartSec=30s and TimeoutStopSec=30s.');
+      }
+
+      const umask = getLastEntry(parsed, 'Service', 'UMask');
+      if (!umask || !new Set(['0077','077','0027','027','0066','066','0076','076']).has(umask.value.trim())) {
+        add('SYS015', umask?.line || serviceLine, umask ? `UMask=${umask.value} creates world-readable files.` : 'Missing UMask= (defaults to 0022).', 'Set UMask=0077 (or 0027).');
+      }
+
+      const isOffline = privateNet || (raf.defined && (raf.resetToEmpty || raf.tokens.every((t) => t.toLowerCase() === 'none')));
+      if (!isOffline) {
+        const afterT = resolveListDirective(parsed, 'Unit', 'After').tokens;
+        const wantsT = [...resolveListDirective(parsed, 'Unit', 'Wants').tokens, ...resolveListDirective(parsed, 'Unit', 'Requires').tokens];
+        if (!afterT.includes('network-online.target') || !wantsT.includes('network-online.target')) {
+          add('SYS016', unitLine, 'Network-capable service missing After=network-online.target and Wants=network-online.target.', 'Add After=network-online.target and Wants=network-online.target under [Unit].');
+        }
+      }
+
+      const syslog = getLastEntry(parsed, 'Service', 'SyslogIdentifier');
+      const stdoutVal = (getLastValue(parsed, 'Service', 'StandardOutput') || '').trim().toLowerCase();
+      if (!syslog?.value || !['journal', 'journal+console'].includes(stdoutVal)) {
+        add('SYS017', syslog?.line || serviceLine, 'Missing SyslogIdentifier= or StandardOutput=journal.', 'Set SyslogIdentifier=<name> and StandardOutput=journal.');
+      }
+
+      const wantedBy = resolveListDirective(parsed, 'Install', 'WantedBy');
+      const requiredBy = resolveListDirective(parsed, 'Install', 'RequiredBy');
+      const hasInstall = (wantedBy.defined && wantedBy.tokens.length > 0) || (requiredBy.defined && requiredBy.tokens.length > 0);
+      const bgAmp = serviceType === 'simple' ? execStartEntries.find((e) => /(?:^|[^&])&\s*$/.test(e.value)) : null;
+      if (!hasInstall || bgAmp) {
+        add('SYS018', bgAmp?.line || installLine, !hasInstall && bgAmp ? 'Missing [Install] WantedBy= and Type=simple ExecStart trails with "&".' : !hasInstall ? 'Missing [Install] WantedBy= target.' : 'Type=simple ExecStart trails with background "&".', 'Add [Install] WantedBy=multi-user.target and run process in foreground.');
+      }
+
+      const counts = { critical: 0, high: 0, medium: 0, low: 0 };
+      let totalDed = 0; let expAdd = 0;
+      const dimDed = { sandbox: 0, secrets: 0, reliability: 0 };
+      for (const f of findings) {
+        counts[f.severity]++;
+        const d = SEVERITY_DEDUCTION[f.severity] || 0;
+        totalDed += d; expAdd += f.exposureWeight;
+        dimDed[f.category] = (dimDed[f.category] || 0) + d;
+      }
+      const score = Math.max(0, 100 - totalDed);
+      let baseExp = isOffline ? 0.4 : 0.6;
+      if (capBound.tokens.some((t) => t.toUpperCase() === 'CAP_NET_BIND_SERVICE')) baseExp += 0.1;
+      const exposureScore = Number(Math.min(10.0, baseExp + expAdd).toFixed(1));
+      return {
+        name: getLastValue(parsed, 'Service', 'SyslogIdentifier') || 'custom.service',
+        serviceType,
+        score,
+        grade: scoreToGrade(score),
+        exposureScore,
+        exposureLabel: classifyExposure(exposureScore),
+        dimensions: {
+          sandbox: Math.max(0, Math.round(100 - (dimDed.sandbox / 98) * 100)),
+          secrets: Math.max(0, Math.round(100 - (dimDed.secrets / 36) * 100)),
+          reliability: Math.max(0, Math.round(100 - (dimDed.reliability / 39) * 100)),
+        },
+        counts,
+        totalFindings: findings.length,
+        findings,
+        directiveCount: parsed.directives.length,
+      };
+    }
+
+    function generateProfile(profileId, rawName) {
+      const name = String(rawName || 'myapi').replace(/\.service$/i, '').replace(/[^A-Za-z0-9_@.-]/g, '-') || 'myapi';
+      const dropInPath = `/etc/systemd/system/${name}.service.d/99-hardened.conf`;
+      if (profileId === 'timer-oneshot') {
+        const unitFile = `[Unit]
+Description=${name} Hardened Offline Oneshot Maintenance Job
+After=local-fs.target
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+StateDirectory=${name}
+ExecStart=/usr/local/bin/${name} --verify
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+PrivateNetwork=yes
+RestrictAddressFamilies=none
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallArchitectures=native
+MemoryDenyWriteExecute=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryMax=256M
+TasksMax=32
+CPUQuota=50%
+TimeoutStartSec=300s
+TimeoutStopSec=30s
+SyslogIdentifier=${name}
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target`;
+        const dropInContent = `# ${dropInPath}\n[Unit]\nAfter=local-fs.target\n\n[Service]\nDynamicUser=yes\nNoNewPrivileges=yes\nCapabilityBoundingSet=\nAmbientCapabilities=\nUMask=0077\nPrivateNetwork=yes\nRestrictAddressFamilies=none\nProtectSystem=strict\nProtectHome=yes\nPrivateTmp=yes\nPrivateDevices=yes\nProtectKernelTunables=yes\nProtectKernelModules=yes\nProtectControlGroups=yes\nSystemCallFilter=@system-service\nSystemCallFilter=~@privileged @resources\nSystemCallArchitectures=native\nMemoryDenyWriteExecute=yes\nRestrictNamespaces=yes\nRestrictRealtime=yes\nLockPersonality=yes\nMemoryMax=256M\nTasksMax=32\nCPUQuota=50%\nTimeoutStartSec=300s\nTimeoutStopSec=30s\nSyslogIdentifier=${name}\nStandardOutput=journal\nStandardError=journal`;
+        return { unitFile, dropInContent };
+      }
+      if (profileId === 'net-bind-lowport') {
+        const unitFile = `[Unit]
+Description=${name} Hardened Low-Port Edge Daemon (80/443)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=60s
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=${name}
+Group=${name}
+RuntimeDirectory=${name}
+ExecStart=/usr/local/bin/${name} --http :80 --https :443
+LoadCredential=tls_key:/etc/credstore/${name}.key
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+UMask=0027
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallArchitectures=native
+MemoryDenyWriteExecute=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=512M
+TasksMax=256
+CPUQuota=150%
+Restart=on-failure
+RestartSec=3s
+TimeoutStartSec=20s
+TimeoutStopSec=30s
+SyslogIdentifier=${name}
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target`;
+        const dropInContent = `# ${dropInPath}\n[Unit]\nAfter=network-online.target\nWants=network-online.target\nStartLimitIntervalSec=60s\nStartLimitBurst=5\n\n[Service]\nUser=${name}\nGroup=${name}\nNoNewPrivileges=yes\nCapabilityBoundingSet=CAP_NET_BIND_SERVICE\nAmbientCapabilities=CAP_NET_BIND_SERVICE\nUMask=0027\nProtectSystem=strict\nProtectHome=yes\nPrivateTmp=yes\nPrivateDevices=yes\nProtectKernelTunables=yes\nProtectKernelModules=yes\nProtectControlGroups=yes\nSystemCallFilter=@system-service\nSystemCallFilter=~@privileged @resources\nSystemCallArchitectures=native\nMemoryDenyWriteExecute=yes\nRestrictNamespaces=yes\nRestrictRealtime=yes\nLockPersonality=yes\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX\nMemoryMax=512M\nTasksMax=256\nCPUQuota=150%\nRestart=on-failure\nRestartSec=3s\nTimeoutStartSec=20s\nTimeoutStopSec=30s\nSyslogIdentifier=${name}\nStandardOutput=journal\nStandardError=journal`;
+        return { unitFile, dropInContent };
+      }
+      if (profileId === 'worker-daemon') {
+        const unitFile = `[Unit]
+Description=${name} Hardened Background Worker Daemon
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=120s
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=${name}
+Group=${name}
+StateDirectory=${name}
+ExecStart=/usr/local/bin/${name} --concurrency 4
+LoadCredential=queue_token:/etc/credstore/${name}.token
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallArchitectures=native
+MemoryDenyWriteExecute=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=1G
+TasksMax=256
+CPUQuota=150%
+Restart=on-failure
+RestartSec=10s
+TimeoutStartSec=30s
+TimeoutStopSec=60s
+SyslogIdentifier=${name}
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target`;
+        const dropInContent = `# ${dropInPath}\n[Unit]\nAfter=network-online.target\nWants=network-online.target\nStartLimitIntervalSec=120s\nStartLimitBurst=5\n\n[Service]\nUser=${name}\nGroup=${name}\nNoNewPrivileges=yes\nCapabilityBoundingSet=\nAmbientCapabilities=\nUMask=0077\nProtectSystem=strict\nProtectHome=yes\nPrivateTmp=yes\nPrivateDevices=yes\nProtectKernelTunables=yes\nProtectKernelModules=yes\nProtectControlGroups=yes\nSystemCallFilter=@system-service\nSystemCallFilter=~@privileged @resources\nSystemCallArchitectures=native\nMemoryDenyWriteExecute=yes\nRestrictNamespaces=yes\nRestrictRealtime=yes\nLockPersonality=yes\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX\nMemoryMax=1G\nTasksMax=256\nCPUQuota=150%\nRestart=on-failure\nRestartSec=10s\nTimeoutStartSec=30s\nTimeoutStopSec=60s\nSyslogIdentifier=${name}\nStandardOutput=journal\nStandardError=journal`;
+        return { unitFile, dropInContent };
+      }
+      const unitFile = `[Unit]
+Description=${name} Hardened Web API Service
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=60s
+StartLimitBurst=5
+
+[Service]
+Type=simple
+DynamicUser=yes
+StateDirectory=${name}
+RuntimeDirectory=${name}
+ExecStart=/usr/local/bin/${name} --listen 127.0.0.1:8080
+LoadCredential=api_secret:/etc/credstore/${name}.secret
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallArchitectures=native
+MemoryDenyWriteExecute=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=512M
+TasksMax=128
+CPUQuota=100%
+Restart=on-failure
+RestartSec=5s
+TimeoutStartSec=30s
+TimeoutStopSec=30s
+SyslogIdentifier=${name}
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target`;
+      const dropInContent = `# ${dropInPath}\n[Unit]\nAfter=network-online.target\nWants=network-online.target\nStartLimitIntervalSec=60s\nStartLimitBurst=5\n\n[Service]\nDynamicUser=yes\nNoNewPrivileges=yes\nCapabilityBoundingSet=\nAmbientCapabilities=\nUMask=0077\nProtectSystem=strict\nProtectHome=yes\nPrivateTmp=yes\nPrivateDevices=yes\nProtectKernelTunables=yes\nProtectKernelModules=yes\nProtectControlGroups=yes\nSystemCallFilter=@system-service\nSystemCallFilter=~@privileged @resources\nSystemCallArchitectures=native\nMemoryDenyWriteExecute=yes\nRestrictNamespaces=yes\nRestrictRealtime=yes\nLockPersonality=yes\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX\nMemoryMax=512M\nTasksMax=128\nCPUQuota=100%\nRestart=on-failure\nRestartSec=5s\nTimeoutStartSec=30s\nTimeoutStopSec=30s\nSyslogIdentifier=${name}\nStandardOutput=journal\nStandardError=journal`;
+      return { unitFile, dropInContent };
+    }
+
+    const PRESETS = {
+      'root-naked': `[Unit]
+Description=Legacy Payment API (Unprotected Root Unit)
+After=network.target
+
+[Service]
+Type=simple
+User=root
+Environment="DATABASE_URL=postgres://admin:SuperSecretPass123@10.0.0.5:5432/payments"
+Environment="STRIPE_API_KEY=sk-live-demo9876543210abcdef"
+ExecStart=/bin/sh -c "/tmp/start-api.sh --port 8080" &
+Restart=always
+RestartSec=0
+UMask=0022`,
+      'partial-sandbox': `[Unit]
+Description=Orders Service (Partial Sandbox)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=orders
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+ExecStart=/usr/local/bin/orders-api --port 9000
+Restart=on-failure
+RestartSec=5s
+TimeoutStartSec=30s
+TimeoutStopSec=30s
+UMask=0077
+SyslogIdentifier=orders-api
+StandardOutput=journal
+
+[Install]
+WantedBy=multi-user.target`,
+      'legacy-forking': `[Unit]
+Description=Legacy Forking Worker Daemon
+After=network.target
+
+[Service]
+Type=forking
+User=worker
+ExecStart=/usr/local/bin/legacy-worker --daemonize
+ProtectSystem=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+UMask=0022
+Restart=on-failure`,
+      'hardened-cis': generateProfile('web-api', 'myapi').unitFile,
+    };
+
+    let currentLang = 'en';
+    let lastResult = null;
+
+    const unitInput = document.getElementById('unitInput');
+    const metaInfo = document.getElementById('metaInfo');
+    const scoreVal = document.getElementById('scoreVal');
+    const gradeVal = document.getElementById('gradeVal');
+    const typeVal = document.getElementById('typeVal');
+    const countVal = document.getElementById('countVal');
+    const exposureBadge = document.getElementById('exposureBadge');
+    const sevPills = document.getElementById('sevPills');
+    const findingsContainer = document.getElementById('findingsContainer');
+    const gaugeArc = document.getElementById('gaugeArc');
+    const gaugeVal = document.getElementById('gaugeVal');
+    const gaugeLbl = document.getElementById('gaugeLbl');
+    const profileSelect = document.getElementById('profileSelect');
+    const svcNameInput = document.getElementById('svcNameInput');
+    const dropInPreview = document.getElementById('dropInPreview');
+    const copyToast = document.getElementById('copyToast');
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function exposureColor(lbl) {
+      if (lbl === 'SAFE') return '#22c55e';
+      if (lbl === 'OK') return '#38bdf8';
+      if (lbl === 'EXPOSED') return '#f59e0b';
+      return '#ef4444';
+    }
+
+    function barColor(v) {
+      return v >= 85 ? 'var(--safe)' : v >= 60 ? 'var(--exposed)' : 'var(--unsafe)';
+    }
+
+    function applyLang() {
+      const dict = I18N[currentLang];
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const key = el.getAttribute('data-i18n');
+        if (dict[key]) el.textContent = dict[key];
+      });
+      if (lastResult) renderResult(lastResult);
+    }
+
+    function renderResult(res) {
+      lastResult = res;
+      const dict = I18N[currentLang];
+      metaInfo.textContent = `${res.directiveCount} directives`;
+      scoreVal.textContent = `${res.score}/100`;
+      gradeVal.textContent = res.grade;
+      typeVal.textContent = res.serviceType;
+      countVal.textContent = String(res.totalFindings);
+
+      const col = exposureColor(res.exposureLabel);
+      scoreVal.style.color = col;
+      gradeVal.style.color = col;
+      exposureBadge.textContent = `${res.exposureScore.toFixed(1)} ${res.exposureLabel}`;
+      exposureBadge.className = 'pill ' + (res.exposureLabel === 'SAFE' ? 'safe' : res.exposureLabel === 'OK' ? 'low' : res.exposureLabel === 'EXPOSED' ? 'medium' : 'critical');
+
+      // SVG semi-circle arc length = pi * 70 = 219.91
+      const arcLen = 219.91;
+      const frac = Math.max(0.02, Math.min(1, res.exposureScore / 10));
+      gaugeArc.setAttribute('stroke-dashoffset', (arcLen * (1 - frac)).toFixed(2));
+      gaugeArc.setAttribute('stroke', col);
+      gaugeVal.textContent = res.exposureScore.toFixed(1);
+      gaugeLbl.textContent = `${res.exposureLabel} / 10.0`;
+      gaugeLbl.setAttribute('fill', col);
+
+      const setBar = (idBar, idTxt, val) => {
+        const b = document.getElementById(idBar);
+        b.style.width = `${val}%`;
+        b.style.background = barColor(val);
+        document.getElementById(idTxt).textContent = String(val);
+      };
+      setBar('barSandbox', 'txtSandbox', res.dimensions.sandbox);
+      setBar('barSecrets', 'txtSecrets', res.dimensions.secrets);
+      setBar('barReliability', 'txtReliability', res.dimensions.reliability);
+
+      sevPills.innerHTML = [
+        `<span class="pill critical">CRIT ${res.counts.critical}</span>`,
+        `<span class="pill high">HIGH ${res.counts.high}</span>`,
+        `<span class="pill medium">MED ${res.counts.medium}</span>`,
+        `<span class="pill low">LOW ${res.counts.low}</span>`,
+      ].join('');
+
+      if (res.findings.length === 0) {
+        findingsContainer.innerHTML = `<div class="clean-banner">${escapeHtml(dict.cleanMsg)}</div>`;
+      } else {
+        findingsContainer.innerHTML = res.findings.map((f) => `
+          <div class="finding ${f.severity}">
+            <div class="finding-top">
+              <span class="finding-id">${escapeHtml(f.id)} · L${f.line} · ${escapeHtml(f.title)}</span>
+              <span class="pill ${f.severity}">${f.severity.toUpperCase()} (+${f.exposureWeight})</span>
+            </div>
+            <p class="finding-msg">${escapeHtml(f.message)}</p>
+            <p class="finding-fix">Fix: ${escapeHtml(f.recommendation)}</p>
+          </div>
+        `).join('');
+      }
+    }
+
+    function runAudit() {
+      renderResult(analyzeSystemdUnit(unitInput.value));
+    }
+
+    function updateDropIn() {
+      const gen = generateProfile(profileSelect.value, svcNameInput.value);
+      dropInPreview.textContent = gen.dropInContent;
+    }
+
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    document.querySelectorAll('.preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.preset-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const key = btn.getAttribute('data-preset');
+        unitInput.value = PRESETS[key] || '';
+        runAudit();
+      });
+    });
+
+    document.getElementById('btnAudit').addEventListener('click', runAudit);
+    unitInput.addEventListener('input', runAudit);
+    profileSelect.addEventListener('change', updateDropIn);
+    svcNameInput.addEventListener('input', updateDropIn);
+
+    document.getElementById('btnLang').addEventListener('click', () => {
+      currentLang = currentLang === 'en' ? 'zh' : 'en';
+      applyLang();
+    });
+
+    document.getElementById('btnCopyDropIn').addEventListener('click', async () => {
+      const gen = generateProfile(profileSelect.value, svcNameInput.value);
+      try {
+        await navigator.clipboard.writeText(gen.dropInContent);
+      } catch {
+        // Clipboard fallback ignored in restricted contexts
+      }
+      copyToast.textContent = I18N[currentLang].copied;
+    });
+
+    document.getElementById('btnLoadHardened').addEventListener('click', () => {
+      const gen = generateProfile(profileSelect.value, svcNameInput.value);
+      unitInput.value = gen.unitFile;
+      document.querySelectorAll('.preset-btn').forEach((b) => b.classList.remove('active'));
+      runAudit();
+      copyToast.textContent = I18N[currentLang].loaded;
+    });
+
+    document.getElementById('btnExportJson').addEventListener('click', () => {
+      if (!lastResult) runAudit();
+      downloadFile('systemdguard-report.json', JSON.stringify(lastResult, null, 2), 'application/json');
+      copyToast.textContent = I18N[currentLang].exportedJson;
+    });
+
+    document.getElementById('btnExportMd').addEventListener('click', () => {
+      if (!lastResult) runAudit();
+      const lines = [
+        `# SystemdGuard Audit Report — ${lastResult.name}`,
+        '',
+        `- **Score:** ${lastResult.score}/100 (Grade ${lastResult.grade})`,
+        `- **Exposure:** ${lastResult.exposureScore.toFixed(1)}/10.0 (${lastResult.exposureLabel})`,
+        `- **Findings:** ${lastResult.totalFindings}`,
+        '',
+        ...lastResult.findings.map((f) => `- **[${f.severity.toUpperCase()}] ${f.id} (L${f.line})**: ${f.message} — _Fix: ${f.recommendation}_`),
+      ];
+      downloadFile('systemdguard-report.md', lines.join('\n') + '\n', 'text/markdown');
+      copyToast.textContent = I18N[currentLang].exportedMd;
+    });
+
+    unitInput.value = PRESETS['root-naked'];
+    updateDropIn();
+    runAudit();
+  </script>
+</body>
+</html>
