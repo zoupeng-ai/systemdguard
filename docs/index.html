@@ -386,9 +386,22 @@
       border-top: 1px solid var(--border);
       margin-top: 24px;
     }
+    .suite-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 20px; background: #0a1020; border-bottom: 1px solid #22304f; font-size: 12px; }
+    .suite-nav .suite-title { font-weight: 700; color: #94a3b8; margin-right: 4px; }
+    .suite-nav a { text-decoration: none; color: #e2e8f0; padding: 3px 10px; border-radius: 999px; border: 1px solid #29385a; background: #141e36; font-weight: 600; }
+    .suite-nav a:hover { border-color: #38bdf8; color: #38bdf8; }
+    .suite-nav a.active { background: #38bdf8; border-color: #38bdf8; color: #051320; }
   </style>
 </head>
 <body>
+  <nav class="suite-nav" aria-label="Cloud Storage, Helm, Compose &amp; Systemd Release Quad">
+    <span class="suite-title">Cloud Storage, Helm, Compose &amp; Systemd Release Quad:</span>
+    <a href="/composeguard/">ComposeGuard</a>
+    <a class="active" aria-current="page" href="/systemdguard/">SystemdGuard</a>
+    <a href="/helmguard/">HelmGuard</a>
+    <a href="/s3guard/">S3Guard</a>
+    <a href="/">All Tools Hub &rarr;</a>
+  </nav>
   <header>
     <div class="wrap topbar">
       <div class="brand">
